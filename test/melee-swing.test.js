@@ -115,7 +115,10 @@ test('the renderer does not stamp a frozen knife, traveler, or Ahe sheet', () =>
     assert.equal(frame.blits.includes('weapon-knife'), false);
     assert.equal(frame.blits.includes('traveler'), false);
     assert.equal(frame.blits.includes('ahe'), false);
-    assert.ok(frame.blits.includes('weapon-pistol'), 'the partner pistol may stay on its sheet');
+    assert.equal(frame.blits.includes('weapon-pistol'), false, 'the pistol is code-drawn');
+    assert.equal(frame.blits.includes('enemy-blade'), false);
+    assert.equal(frame.blits.includes('lamp'), false);
+    assert.equal(frame.blits.includes('floor-slab'), false);
   }
   const rotates = frame => frame.calls.filter(call => call.method === 'rotate').map(call => call.args[0]);
   assert.notDeepEqual(rotates(wind), rotates(strike));
@@ -124,6 +127,27 @@ test('the renderer does not stamp a frozen knife, traveler, or Ahe sheet', () =>
   assert.equal(slash(wind).length, 0, 'wind-up has not released the cut');
   assert.ok(slash(strike).length >= 1, 'the strike paints a moving arc');
   assert.equal(slash(ready).length, 0);
+});
+
+test('training and the first story room do not stamp flat sheets', () => {
+  const hits = [];
+  const book = global.AdventureSprites;
+  const canvas = book.canvas;
+  const blit = book.blit;
+  book.canvas = function (id) { hits.push('canvas:' + id); return null; };
+  book.blit = function (ctx, id) { hits.push('blit:' + id); return false; };
+  try {
+    const training = E.create({ mode: 'story', players: 1, seed: 3, practice: true });
+    const story = E.create({ mode: 'chapter', players: 1, seed: 4, mission: 'chapter1' });
+    for (const state of [training, story]) {
+      const surface = fakeCanvas(960, 600);
+      R.draw(surface.getContext('2d'), state, { localId: 'p1', now: 1800, reducedMotion: true });
+    }
+    assert.deepEqual(hits, []);
+  } finally {
+    book.canvas = canvas;
+    book.blit = blit;
+  }
 });
 
 test('walking and idle are not a single frozen offset', () => {

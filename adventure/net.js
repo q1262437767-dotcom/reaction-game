@@ -87,7 +87,7 @@
       const match = src.match(/[?&]v=([^&#]+)/);
       if (match) return '?v=' + match[1];
     } catch (_) { /* Fall back to the current page cache key. */ }
-    return '?v=72';
+    return '?v=73';
   })();
   let peerLibrary = null;
 

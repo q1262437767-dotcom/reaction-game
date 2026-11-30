@@ -1,7 +1,7 @@
-/* Ruin Runners rendering. Devices, floors, common enemies, and the pistol /
-   scatter still use AdventureSprites. Traveler, Ahe, and the knife are
-   code-drawn: the static 48×48 stamps read as crude blocks, and a still
-   knife cannot swing. Bosses, the fox, and barrels stay code-drawn too. */
+/* Ruin Runners rendering. The picture is the original code-drawn stone,
+   lamps, props, gates, and figures. The 48×48 sheets stay in sprites.js for
+   checks, but a still stamp cannot swing a knife or stand in for masonry.
+   Traveler, Ahe, common enemies, and the pistol / scatter are drawn here. */
 (() => {
   'use strict';
   const W = 960, H = 600, TILE = 32;
@@ -15,22 +15,7 @@
   };
   const weaponEffects = new Set(['echo-lamp', 'hook-latch', 'hook-drag', 'vent-shot', 'vent-break']);
   const floorCache = new Map();
-  let paintCoreRoom = false;
   let readableScale = 1;
-  function spriteBook() { return globalThis.AdventureSprites || null; }
-  function blitSprite(c, id, x, y, opts) {
-    const book = spriteBook();
-    return !!(book && book.blit(c, id, x, y, opts));
-  }
-  function pixelEnemyId(kind, boss, mechanicalCore) {
-    if (boss || mechanicalCore) return '';
-    return {
-      chaser: 'enemy-blade', duelist: 'enemy-blade', shield: 'enemy-blade',
-      shooter: 'enemy-gun', charger: 'enemy-charger', brute: 'enemy-charger',
-      listener: 'enemy-listener', mistwarden: 'enemy-mist', shadeling: 'enemy-shade',
-      program: 'enemy-program', pulseling: 'enemy-pulse'
-    }[kind] || '';
-  }
   const glowCache = new Map();
   const layerCache = new Map();
   const propCache = new Map();
@@ -111,25 +96,7 @@
   function grass(c, x, y, color = '#677e4f', scale = 1) { rect(c, x, y - 5 * scale, 2 * scale, 5 * scale, color); rect(c, x - 3 * scale, y - 3 * scale, 2 * scale, 3 * scale, color); rect(c, x + 3 * scale, y - 4 * scale, 2 * scale, 4 * scale, color); }
   function crystal(c, x, y, size = 1, color = '#a5cba0') { c.fillStyle = color; c.beginPath(); c.moveTo(x, y - 9 * size); c.lineTo(x + 5 * size, y - 2 * size); c.lineTo(x + 3 * size, y + 5 * size); c.lineTo(x - 3 * size, y + 5 * size); c.lineTo(x - 5 * size, y - 2 * size); c.closePath(); c.fill(); rect(c, x - size, y - 5 * size, 2 * size, 7 * size, '#e9edb4'); }
 
-  function makePixelFloor(slab, moss) {
-    const surface = document.createElement('canvas'); surface.width = W; surface.height = H;
-    const c = surface.getContext('2d');
-    c.imageSmoothingEnabled = false;
-    for (let y = 0, row = 0; y < H; y += TILE, row += 1) {
-      for (let x = row % 2 ? -TILE : 0; x < W; x += TILE * 2) c.drawImage(slab, Math.round(x), Math.round(y));
-    }
-    if (moss) {
-      c.drawImage(moss, 48, 48);
-      c.drawImage(moss, W - 72, 56);
-      c.drawImage(moss, 64, H - 72);
-      c.drawImage(moss, W - 80, H - 64);
-    }
-    return surface;
-  }
   function makeFloor(key, kind) {
-    const book = spriteBook();
-    const slab = book && book.canvas('floor-slab');
-    if (slab) return makePixelFloor(slab, book.canvas('floor-moss'));
     const surface = document.createElement('canvas'); surface.width = W; surface.height = H;
     const c = surface.getContext('2d'); const rand = seedRandom(hash(key));
     rect(c, 0, 0, W, H, '#25383e');
@@ -1140,11 +1107,6 @@
     const near = local && !local.downed && !local.carry && Math.hypot(local.x - x, local.y - y) < 84;
     const color = wash.active ? '#a4d6d1' : wash.ready ? '#c6c887' : '#78918a';
     shadow(c, x, y, 22, .28);
-    if (blitSprite(c, 'valve', x, y, { anchor: 'center' })) {
-      if (near) label(c, wash.active ? '冷水冲洗' : wash.ready ? 'E · 放冷水' : '阀门回水', x, y + 28, color, 12);
-      else label(c, '冲洗阀', x, y + 26, '#aebba2', 10);
-      return;
-    }
     rect(c, x - 19, y - 11, 38, 18, '#243c3b');
     rect(c, x - 16, y - 10, 32, 4, '#718479');
     rect(c, x - 3, y - 22, 6, 17, '#999271');
@@ -1365,7 +1327,7 @@
       rect(c, bx, y + 1, 8, Math.min(17, height - 2), '#3c4d4d'); rect(c, bx + 1, y + 1, 6, 3, '#a18b61');
       rect(c, bx + 2, y + 7, 2, 2, '#c1ac7a'); rect(c, bx + 2, y + 13, 2, 2, '#78817a');
     }
-    if (w.corePillar === true) corePillarFace(c, x, y, width, height, openingPillar, w.id);
+    if (w.corePillar === true) corePillarFace(c, x, y, width, height, openingPillar);
     if (w.routeWall === true) {
       const crack = [[x + width * .42, y + 3], [x + width * .53, y + 14], [x + width * .43, y + 23], [x + width * .57, y + 34], [x + width * .49, y + height - 2]];
       path(c, crack.map(([px, py]) => [px + 2, py]), '#d0aa72', 3);
@@ -1378,9 +1340,7 @@
     }
   }
 
-  function corePillarFace(c, x, y, width, height, openingPillar, wallId) {
-    const sheet = openingPillar ? 'pillar-open' : wallId === 'core-pillar-west' ? 'pillar-west' : 'pillar-east';
-    if (blitSprite(c, sheet, x + width / 2, y + height - 2, { anchor: 'feet' })) return;
+  function corePillarFace(c, x, y, width, height, openingPillar) {
     const center = x + width / 2, base = y + height - 14;
     for (const brace of [y + 10, base]) {
       rect(c, x + 3, brace, width - 6, 7, '#685141');
@@ -1417,18 +1377,14 @@
       : { name: y - 100, health: y - 88, posture: y - 81, cue: y - 136, stagger: y - 119, below: false };
   }
 
-  function lantern(c, x, y, time, scale = 1) {
+  function lantern(c, x, y, time, scale = 1, blue = false) {
     const flicker = 1 + Math.sin(time * .005 + x) * .04 + Math.sin(time * .012) * .025;
-    glow(c, x, y, 78 * scale * flicker, '#e6a14c25');
-    glow(c, x, y - 2, 24 * scale, '#f0ba5b2b');
-    if (blitSprite(c, 'lamp', x, y, { anchor: 'center', dw: Math.round(48 * scale), dh: Math.round(48 * scale) })) {
-      if (Math.sin(time * .0015 + x) > .1) { const rise = (time * .018 + x * 3) % 23; alpha(c, 1 - rise / 23, () => rect(c, x + Math.sin(rise) * 5, y - 14 - rise, 2, 2, '#e6ba6d')); }
-      return;
-    }
+    glow(c, x, y, 78 * scale * flicker, blue ? '#79b6e228' : '#e6a14c25');
+    glow(c, x, y - 2, 24 * scale, blue ? '#8ec8ea2e' : '#f0ba5b2b');
     c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(scale, scale);
-    rect(c, -7, -11, 14, 20, '#14252c'); rect(c, -6, -10, 12, 18, '#654a32');
-    rect(c, -4, -8, 8, 13, '#b4783d'); rect(c, -3, -7, 6, 10, '#e7b968');
-    rect(c, -1, -6 + Math.round(Math.sin(time * .008 + x)), 3, 7, '#fff0bb');
+    rect(c, -7, -11, 14, 20, '#14252c'); rect(c, -6, -10, 12, 18, blue ? '#3d5c6e' : '#654a32');
+    rect(c, -4, -8, 8, 13, blue ? '#3f7ea8' : '#b4783d'); rect(c, -3, -7, 6, 10, blue ? '#9fd4ef' : '#e7b968');
+    rect(c, -1, -6 + Math.round(Math.sin(time * .008 + x)), 3, 7, blue ? '#e7f6ff' : '#fff0bb');
     rect(c, -8, -12, 16, 3, '#8b805e'); rect(c, -6, -14, 12, 2, '#b8a575'); rect(c, -4, -14, 5, 1, '#e0c68e');
     rect(c, -8, 7, 16, 3, '#6b6652'); rect(c, -7, 7, 12, 1, '#b69c68'); rect(c, -4, 10, 8, 2, '#324449');
     rect(c, -2, -18, 4, 4, '#7e8068'); rect(c, -1, -18, 1, 3, '#c6b37e');
@@ -1440,11 +1396,6 @@
   function door(c, d, time) {
     const x = num(d.x), y = num(d.y), w = num(d.w, 48), h = num(d.h, 28), vertical = h > w;
     const isLocked = !!d.locked, color = isLocked ? '#b79c64' : '#a4c29a';
-    const sheet = paintCoreRoom && d.id === 'door-west' ? 'furnace-door' : 'gate';
-    if (blitSprite(c, sheet, x + w / 2, y + h / 2, { anchor: 'center' })) {
-      if (d.label) label(c, d.label, x + w / 2, y + h + 12, color, 9);
-      return;
-    }
     rect(c, x - 3, y - 3, w + 6, h + 6, '#10232b'); rect(c, x, y, w, h, '#253a41');
     if (vertical) {
       rect(c, x, y, 6, h, '#72817b'); rect(c, x + 1, y + 1, 2, h - 2, '#a5ac94'); rect(c, x + w - 6, y, 6, h, '#425b60');
@@ -1781,24 +1732,68 @@
     label(c, on ? name + ' · 已接通' : near && item.active ? 'E · 接通' + name : name, x, y + 24, color, 11);
   }
 
-  const DEVICE_SHEET = {
-    'lamp-ward': 'lamp', 'gate-slam': 'gate', 'shade-lamp': 'lamp', 'vent-hush': 'vent',
-    'low-pillar': 'pillar-west', 'mouth-vent': 'vent', 'name-lamp': 'lamp', 'pulse-vent': 'vent'
-  };
-  function paintDeviceSprite(c, item, time, state, localId, sheet) {
+  function deviceBody(item) {
+    if (item.verb === 'gate-slam') return 'gate';
+    if (item.verb === 'low-pillar') return 'pillar';
+    if (item.verb === 'vent-hush' || item.verb === 'mouth-vent' || item.verb === 'pulse-vent' || item.kind === 'story-vent') return 'vent';
+    if (item.kind === 'story-valve') return 'valve';
+    if (item.verb === 'shade-lamp') return 'blue-lamp';
+    if (item.verb === 'name-lamp') return 'name-lamp';
+    return 'lamp';
+  }
+  function valveWheel(c, x, y, open) {
+    rect(c, x - 19, y - 11, 38, 18, '#243c3b');
+    rect(c, x - 16, y - 10, 32, 4, '#718479');
+    rect(c, x - 3, y - 22, 6, 17, '#999271');
+    path(c, [[x, y - 18], [x + (open ? 13 : -13), y - 32]], '#b99668', 4);
+    rect(c, x - 15, y - 3, 6, 4, open ? '#a4d6d1' : '#c6c887');
+  }
+  function slamGate(c, x, y, live) {
+    rect(c, x - 26, y - 6, 52, 16, '#2b4147');
+    rect(c, x - 28, y - 10, 56, 7, '#9a987c');
+    rect(c, x - 22, y - 48, 44, 40, '#253c43');
+    rect(c, x - 20, y - 48, 40, 4, '#a2a584');
+    rect(c, x - 16, y - 42, 32, 22, live ? '#8fb39a' : '#657c73');
+    rect(c, x - 14, y - 40, 28, 16, '#1a333a');
+    path(c, [[x - 10, y - 34], [x, y - 34], [x + 6, y - 40]], live ? '#c2d8ac' : '#d3ad73', 2);
+    for (const side of [-1, 1]) rect(c, x + side * 18 - 2, y - 36, 4, 24, '#8a997f');
+    if (live) glow(c, x, y - 28, 40, '#b4d8aa28');
+  }
+  function ventBench(c, x, y, live) {
+    const color = live ? '#b8dac0' : '#9aa890';
+    rect(c, x - 30, y - 16, 60, 24, '#263a42');
+    rect(c, x - 27, y - 18, 54, 20, '#647d7a');
+    rect(c, x - 25, y - 17, 50, 3, '#a1b29a');
+    for (let i = -17; i < 20; i += 8) rect(c, x + i, y - 10, 3, 14, '#82938a');
+    rect(c, x + 6, y - 32, 7, 18, '#344d4e');
+    c.strokeStyle = '#a89a70'; c.lineWidth = 3;
+    c.beginPath(); c.arc(x + 9, y - 33, 9, 0, Math.PI * 2); c.stroke();
+    path(c, [[x + 2, y - 33], [x + 16, y - 33]], '#d1c08c', 2);
+    path(c, [[x + 9, y - 40], [x + 9, y - 26]], '#d1c08c', 2);
+    rect(c, x - 18, y - 8, 12, 6, color);
+    if (live) glow(c, x - 12, y - 6, 36, '#bce6c042');
+  }
+  function paintDeviceSprite(c, item, time, state, localId) {
     const x = num(item.x), y = num(item.y);
-    const id = sheet || DEVICE_SHEET[item.verb] || (item.kind === 'story-vent' ? 'vent' : item.kind === 'story-valve' ? 'valve' : 'lamp');
+    const live = num(item.zoneUntil) > num(state.time);
+    const body = deviceBody(item);
     shadow(c, x, y, 22, .3);
-    if (num(item.zoneUntil) > num(state.time)) {
+    if (live) {
       c.save();
       c.strokeStyle = '#79B6C8'; c.setLineDash([6, 5]); c.lineWidth = 2;
       c.beginPath(); c.ellipse(x, y + 8, 78, 32, 0, 0, Math.PI * 2); c.stroke();
       c.restore();
     }
-    if (!blitSprite(c, id, x, y - 4, { anchor: 'feet' })) {
-      rect(c, x - 16, y - 22, 32, 28, '#4E6555');
-      rect(c, x - 12, y - 18, 24, 8, '#E4B96B');
-    }
+    if (body === 'valve') valveWheel(c, x, y - 4, live);
+    else if (body === 'gate') slamGate(c, x, y + 6, live);
+    else if (body === 'pillar') corePillarFace(c, x - 24, y - 52, 48, 58, live);
+    else if (body === 'vent') ventBench(c, x, y + 4, live);
+    else if (body === 'name-lamp') {
+      rect(c, x - 22, y - 6, 44, 18, '#243236');
+      rect(c, x - 18, y - 3, 16, 10, live ? '#f3d48a' : '#3d4c45');
+      rect(c, x + 2, y - 3, 16, 10, '#2a3330');
+      lantern(c, x, y - 30, time, .78);
+    } else lantern(c, x, y - 10, time, item.kind === 'story-trial' ? 1.15 : 1, body === 'blue-lamp');
     const p = state.players && state.players[localId];
     const nearby = p && !p.downed && Math.hypot(num(p.x) - x, num(p.y) - y) < 100;
     const active = item.active !== false && !item.used;
@@ -2539,11 +2534,7 @@
     if (p.weapon === 'spear') spear(c, Math.cos(facing) * 2, -3, facing, !!p.guarding, pose.phase === 'strike', pose);
     else if (p.weapon === 'blade') blade(c, Math.cos(facing) * hand, -4 + Math.sin(facing) * 2, facing, false, pose.trail > 0, false, pose);
     else if (p.weapon === 'hook') hookBlade(c, Math.cos(facing) * 2, -3, facing, !!p.guarding, pose.phase === 'strike', pose);
-    else {
-      const weaponSheet = { pistol: 'weapon-pistol', scatter: 'weapon-scatter' }[p.weapon];
-      const drewWeapon = weaponSheet && blitSprite(c, weaponSheet, Math.round(Math.cos(facing) * 16), Math.round(-6 + Math.sin(facing) * 10), { anchor: 'center', dw: 28, dh: 28 });
-      if (!drewWeapon) gun(c, 0, -3, facing - (p.guarding ? .65 : 0), p.weapon, '#aebaa0');
-    }
+    else gun(c, 0, -3, facing - (p.guarding ? .65 : 0), p.weapon, '#aebaa0');
     if (state.runUpgrades && state.runUpgrades.tempered) {
       // Warm steel follows the equipped weapon; a stowed second weapon never
       // reappears on the player's back and the HUD gains no permanent panel.
@@ -3219,9 +3210,6 @@
       const recoil = coreImpact ? (1 - impact.age / .20) * 6 : (1 - impact.age / .13) * (impact.event.type === 'weakpoint-hit' ? 3 : 1.7);
       c.translate(Math.cos(num(e.facing)) * -recoil, Math.sin(num(e.facing)) * -recoil);
     }
-    const pixelId = pixelEnemyId(kind, boss, mechanicalCore);
-    const drewPixel = pixelId && blitSprite(c, pixelId, 0, 16, { anchor: 'feet' });
-    if (!drewPixel) {
     if (mechanicalCore) {
       // Scale the entire pose around the soles, including its attached arms.
       c.translate(0, 20); c.scale(1.18, 1.28); c.translate(0, -20);
@@ -3431,7 +3419,6 @@
       rect(c,-7,-18,15,5,'#202e36');rect(c,-5,-17,3,2,'#efb77e');rect(c,3,-17,3,2,'#efb77e');rect(c,-2,-12,7,2,'#b19169');
       rect(c,-5,-29,10,5,'#9e6d4d');rect(c,-3,-29,5,2,'#e1ba7e');rect(c,1,-31,4,3,'#6c5550');
       enemyBlade(c, e, pose);
-    }
     }
     if (boss && !mechanicalCore && e.rhythm && pose.type !== 'quake') {
       if (recovering && pose.type !== 'thrust') blade(c, 1, 8, Math.cos(facing) < 0 ? Math.PI * .75 : Math.PI * .25, false, false, true);
@@ -5183,7 +5170,6 @@
     const ending = chapterEndingScene(state, options);
     const coreRoom = chapterCoreRoom(state), rail = railChapter(state), route = routeChapter(state), train = trainChapter(state);
     readableScale = Number.isFinite(options.labelScale) ? Math.max(1, Math.min(1.85, options.labelScale)) : 1;
-    paintCoreRoom = !!coreRoom;
     const trainEndingAge = options.reducedMotion ? 7 : Math.max(0, Math.min(7, num(options.chapterEndingAge, 7)));
     const tao = train && state.room.index === 7 && state.chapter.ending?.lampLit ? trainGarageTao(trainEndingAge) : null;
     const still=!!(options.paused||options.reducedMotion),events = combatEvents(state), motion = ending ? { x: 0, y: 0, flash: 0 } : combatMotion(events, still, coreRoom, route);

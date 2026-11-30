@@ -1,8 +1,9 @@
-/* Pixel sheets for Ruin Runners. Canonical frames are 48×48.
+/* Palette book for Ruin Runners. Canonical frames are 48×48.
  * A 96×96 image is the nearest-neighbor 2× export, not a larger world sprite.
- * Locked palette only. Traveler, Ahe, and the knife sheets stay in the book
- * for checks and a later approved portrait, but the renderer does not stamp
- * them: those stills read as crude blocks and a still knife cannot swing.
+ * Locked palette only. The live picture does not stamp these sheets: floors,
+ * lamps, valves, pillars, gates, vents, common enemies, and the pistol and
+ * scatter are code-drawn again. Traveler, Ahe, and the knife were already
+ * left out of the renderer because a still cannot walk or swing.
  * install(id, image) still replaces only that sheet inside this module.
  * Code-drawn bosses, the fox, and barrels are listed on fallback(). */
 (function (root, factory) {
