@@ -519,9 +519,16 @@
           var outsideScene = splitRoomData(s, 1);
           outsideScene.message = outsideLine;
           outsideScene.messageTime = 5;
-        } else if (s.room.index !== 2) s.message = outsideLine;
-        else s.message = '阿禾：我这边合了。脚着地了。走！';
-        railAllyReport(s, s.playerRooms ? outsideLine : s.message);
+          // The ally report would paint the outer line over the courtyard.
+          // The inner player has to keep the landing line.
+          if (s.room.index !== 2) { s.message = outsideLine; s.messageTime = 5; }
+        } else if (s.room.index !== 2) {
+          s.message = outsideLine;
+          railAllyReport(s, outsideLine);
+        } else {
+          s.message = '阿禾：我这边合了。脚着地了。走！';
+          railAllyReport(s, s.message);
+        }
       } else {
         railAllyReport(s, actor === s.railAlly ? '阿禾：合上了！趁现在打它露出来的护舱。' :
           '护舱打开了。趁它还没合上，打！');
@@ -531,7 +538,7 @@
     c.link = 1; c.linkLeft = 12; c.hung = s.room.index; c.anchor = target.pair;
     if (s.playerCount < 2 && s.railAlly && !s.railAlly.downed) {
       s.railAlly.task = 'wire';
-      s.message = '阿禾：我去另一头。你看着检线官。';
+      s.message = s.room.index === 2 ? '阿禾：我去另一头。你看着检线官。' : '阿禾：我进庭里看着他。你把这边合稳。';
     } else s.message = '这一头合上了。十二秒内到另一头。';
     s.messageTime = 4;
     return true;
@@ -5773,7 +5780,48 @@
     if (d > reach || d < 0.01) return false;
     return Math.cos(Math.atan2(dy, dx) - e.facing) > Math.cos(arc);
   }
+  function aimedMark(s, e, fallback) {
+    var key = e.targetId;
+    if (!key) return fallback;
+    var actor = s.players[key];
+    if (actor && actor.hp > 0 && !actor.downed) return actor;
+    var decoy = (s.decoys || []).find(function (d) { return d.id === key; });
+    return decoy || fallback;
+  }
+  function harmAlly(s, e, other, amount) {
+    if (!other || other === e || other.hp <= 0) return;
+    e.rushHitIds = e.rushHitIds || [];
+    if (e.rushHitIds.indexOf(other.id) >= 0 || !friendlyWaveClear(s, e, other)) return;
+    e.rushHitIds.push(other.id);
+    var actual = damageEnemy(s, other, amount, null, null);
+    other.stun = Math.max(other.stun || 0, 0.35);
+    event(s, 'environment-hit', { enemyId: other.id, playerId: null, weapon: null, source: 'rush',
+      target: 'enemy', amount: actual, x: other.x, y: other.y });
+  }
+  function strikeAllies(s, e, attack) {
+    s.enemies.forEach(function (other) {
+      if (other === e || other.hp <= 0) return;
+      var caught = attack === 'gust' && storyCone(e, other, 118, 0.7) ||
+        attack === 'slash' && dist(e, other) < e.r + other.r + 30 && storyCone(e, other, 160, 0.9) ||
+        attack === 'slam' && dist(e, other) < (e.kind === 'grandfurnace' ? 118 : 100) + other.r ||
+        attack === 'hook' && dist(e, other) < 220 && storyCone(e, other, 230, 0.55) ||
+        attack === 'lunge' && dist(e, other) < e.r + other.r + 8;
+      if (caught) harmAlly(s, e, other, 2);
+    });
+  }
   function beginStoryWindup(s, e, p) {
+    if (e.kind === 'listener') {
+      e.phase = (e.phase || 0) + 1;
+      e.attack = 'turn';
+      e.windup = 0.48;
+      e.aimX = p.x; e.aimY = p.y;
+      e.targetId = null;
+      e.facing = Math.atan2(p.y - e.y, p.x - e.x);
+      e.chargeX = Math.cos(e.facing); e.chargeY = Math.sin(e.facing);
+      e.rushHitIds = [];
+      event(s, 'enemy-windup', { enemyId: e.id, kind: e.kind, attack: 'turn' });
+      return;
+    }
     var attack = storyAttackName(e);
     e.phase = (e.phase || 0) + 1;
     e.attack = attack;
@@ -5801,6 +5849,7 @@
     var attack = e.attack, targets = aliveCombatants(s);
     var lamp = s.decoys.find(function (d) { return d.id === e.targetId && d.kind === 'echo-lamp'; });
     e.windup = 0;
+    if (attack !== 'lunge') e.rushHitIds = [];
     if (attack === 'lunge') {
       e.chargeTime = e.kind === 'grandfurnace' ? 0.5 : 0.42;
       e.rushHitIds = [];
@@ -5841,6 +5890,7 @@
       impactBarrels(s, function (q) { return dist(e, q) <= radius + q.r && friendlyWaveClear(s, e, q); }, lamp);
     }
     if (lamp) s.decoys = s.decoys.filter(function (d) { return d !== lamp; });
+    if (attack === 'gust' || attack === 'slash' || attack === 'slam' || attack === 'hook') strikeAllies(s, e, attack);
     e.targetId = null;
     if (e.chargeTime <= 0) e.attackCd = Math.max(e.attackCd, attack === 'beam' || attack === 'ring' ? 1.45 : 1.25);
   }
@@ -5857,6 +5907,7 @@
       e.rushHitIds.push(p.id);
       if (storyResolve(s, e, p, false) === 'parry') stopped = true;
     });
+    strikeAllies(s, e, 'lunge');
     if (stopped || e.chargeTime <= 0) {
       e.chargeTime = 0; e.rushHitIds = [];
       if (e.targetId) s.decoys = s.decoys.filter(function (d) { return d.id !== e.targetId; });
@@ -5895,7 +5946,24 @@
     if (!p) return;
     if (e.chargeTime > 0) { driveStoryCharge(s, e, dt); return; }
     if (e.windup > 0) {
-      if (e.attack === 'slash' || e.attack === 'gust' || e.attack === 'beam' || e.attack === 'hook') {
+      if (e.attack === 'turn' && e.kind === 'listener') {
+        if (p) {
+          e.aimX = p.x; e.aimY = p.y;
+          e.facing = Math.atan2(p.y - e.y, p.x - e.x);
+          e.chargeX = Math.cos(e.facing); e.chargeY = Math.sin(e.facing);
+        }
+        e.windup -= dt;
+        if (e.windup <= 0) {
+          e.attack = 'lunge';
+          e.windup = STORY_WIND.lunge;
+          e.rushHitIds = [];
+          event(s, 'enemy-windup', { enemyId: e.id, kind: e.kind, attack: 'lunge' });
+        }
+        return;
+      }
+      var fullTell = STORY_WIND[e.attack] || 0.85;
+      var committed = e.windup <= fullTell * 0.4;
+      if (!committed && p && (e.attack === 'slash' || e.attack === 'gust' || e.attack === 'beam' || e.attack === 'hook')) {
         e.aimX = p.x; e.aimY = p.y;
         e.facing = Math.atan2(p.y - e.y, p.x - e.x);
         e.chargeX = Math.cos(e.facing); e.chargeY = Math.sin(e.facing);
@@ -5926,7 +5994,8 @@
     s.enemies.forEach(function (e) {
       if (e.hp <= 0) return;
       if (e.stun > 0) cancelCoreIntercept(e);
-      e.flash = Math.max(0, e.flash - dt); e.stun = Math.max(0, e.stun - dt);
+      e.flash = Math.max(0, e.flash - dt);       e.stun = Math.max(0, e.stun - dt);
+      if (e.stun <= 0) e.washLean = 0;
       e.weakTime = Math.max(0, (e.weakTime || 0) - dt);
       if (e.coreExposed && e.weakTime <= 0) delete e.coreExposed;
       e.shieldOpen = Math.max(0, e.shieldOpen - dt);
@@ -5985,6 +6054,9 @@
         var chargeBlocked = rushMove(s, e, 410 * dt, true);
         var hit = targets.find(function (q) { return dist(e, q) < e.r + q.r + 6; });
         if (hit) { damagePlayer(s, hit, 1, 'charge'); e.chargeTime = 0; }
+        if (!s.practice) s.enemies.forEach(function (other) {
+          if (dist(e, other) < e.r + other.r + 8) harmAlly(s, e, other, 2);
+        });
         if (chargeBlocked) e.chargeTime = 0;
         if (e.chargeTime <= 0) { e.stun = 0.8; e.attackCd = 1.7; }
         particle(s, 'trail', e.x, e.y, { r: e.r, ttl: 0.18, life: 0.18, color: '#f39366' });
@@ -5993,6 +6065,22 @@
       if (e.windup > 0) {
         e.windup -= dt;
         if (brain) { brain.mode = 'windup'; brain.time = Math.max(0, e.windup); }
+        // A charger turns and coils before the lane freezes. A gunner tracks,
+        // then holds the aim line, and only then fires along that line.
+        if (e.kind === 'charger' && e.attack === 'turn' && e.windup > 0) {
+          var turning = aimedMark(s, e, p);
+          if (turning) {
+            e.aimX = turning.x; e.aimY = turning.y;
+            e.facing = Math.atan2(turning.y - e.y, turning.x - e.x);
+          }
+          if (e.windup <= 0.4) e.attack = 'charge';
+        } else if ((e.kind === 'shooter' || e.kind === 'shield') && e.windup > (e.kind === 'shield' ? 0.34 : 0.24)) {
+          var aiming = aimedMark(s, e, p);
+          if (aiming) {
+            e.aimX = aiming.x; e.aimY = aiming.y;
+            if (e.kind !== 'shield') e.facing = Math.atan2(aiming.y - e.y, aiming.x - e.x);
+          }
+        } else if ((e.kind === 'shooter' || e.kind === 'shield') && e.attack === 'aim' && e.windup > 0) e.attack = 'lock';
         if (e.windup <= 0) {
           var angle = Math.atan2(e.aimY - e.y, e.aimX - e.x);
           s.decoys = s.decoys.filter(function (d) { return d.id !== e.targetId; });
@@ -6039,7 +6127,7 @@
         e.aimX = p.x; e.aimY = p.y;
         e.targetId = p.id;
         if (e.kind !== 'shield') e.facing = Math.atan2(dy, dx);
-        e.attack = e.kind === 'charger' ? 'charge' : e.kind === 'boss' && e.phase % 2 === 0 ? 'ring' : 'aim';
+        e.attack = e.kind === 'charger' ? 'turn' : e.kind === 'boss' && e.phase % 2 === 0 ? 'ring' : 'aim';
         event(s, 'enemy-windup', { enemyId: e.id, kind: e.kind, attack: e.attack });
         return;
       }

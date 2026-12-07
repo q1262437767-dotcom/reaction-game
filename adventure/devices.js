@@ -83,7 +83,7 @@
       summary: '等总归炉者靠近泄压台，或用招架夺回主芯。', existing: true },
     { id: 'chapter5', verb: 'try-lamp', kind: 'story-trial', room: 0, label: '合上试灯闸',
       summary: '有限重明只是一次试灯。中继亮一下就退回待命，不是结局。', existing: true },
-    { id: 'chapter5_2', verb: 'pulse-vent', kind: 'story-device', room: 0, x: 180, y: 470, label: '低潮泄压',
+    { id: 'chapter5_2', verb: 'pulse-vent', kind: 'story-device', room: 0, x: 200, y: 330, label: '低潮泄压',
       summary: '衡石靠近、并且是低潮或授权窗口时，泄压台才给出破绽。',
       boss: true, radius: 168, duration: 1.4, cooldown: 5.5, weak: 1.6, refuseHigh: true, allowWindow: true,
       sprite: 'vent',
@@ -125,6 +125,7 @@
       return false;
     }
     device.zoneUntil = s.time + spec.duration;
+    device.flowFor = spec.duration;
     device.readyAt = s.time + spec.cooldown;
     device.hitIds = [];
     device.flowNoted = 0;
@@ -151,6 +152,9 @@
           var weak = device.high && spec.highWeak ? spec.highWeak : spec.weak;
           api.open(enemy, device.owner || 'p1', 'device', weak);
           if (spec.stun) enemy.stun = Math.max(enemy.stun || 0, spec.stun);
+          else enemy.stun = Math.max(enemy.stun || 0, 0.7);
+          enemy.washLean = enemy.storyBoss ? 0 : 1;
+          enemy.facing = Math.atan2(enemy.y - device.y, enemy.x - device.x);
           if (spec.alerts) s.chapter.alerted = true;
           if (!enemy.storyBoss) {
             var lean = enemy.x >= device.x ? 14 : -14;

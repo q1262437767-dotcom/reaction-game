@@ -332,7 +332,7 @@
             { kind: 'story-order', x: 280, y: 200, label: '下完结令', ending: 'normal' },
             { kind: 'story-order', x: 280, y: 300, label: '下重明令', ending: 'true' },
             { kind: 'story-smash', x: 280, y: 400, label: '砸毁炉心' },
-            { kind: 'story-device', verb: 'pulse-vent', x: 180, y: 470, label: '低潮泄压' }
+            { kind: 'story-device', verb: 'pulse-vent', x: 200, y: 330, label: '低潮泄压' }
           ] }),
         room('溢流阀室', 'puzzle', 1, 0, [0, 3], { deep: true, terminal: true,
           foes: [foe('program', 300, 400, 'damp', '程序哨'), foe('program', 720, 400, 'damp', '程序哨')],
