@@ -785,7 +785,6 @@
       chapterNotesSeen.add(clue);
       const note = E.CHAPTER_NOTES && E.CHAPTER_NOTES[clue];
       if (note) messages.push(note.title + ' · ' + note.text);
-      if (chapter.id === 'chapter3_4' && clue === 'worker-freed') messages.push('巡线工：“松开了。它认出我是人了！”');
     }
     for (const [flag, message] of Object.entries(activeChapterMoments(chapter.id))) {
       const key = chapter.id + ':' + flag;
@@ -977,7 +976,10 @@
       } else if (event.type === 'enemy-hit') {
         if (!highlighted.has(event.enemyId) && soundReady('impact', event.time, .10)) tone(event.weapon === 'blade' ? 410 : 260, .045, .012, 'triangle', 0, 180);
       } else if (event.type === 'shoot' && performance.now() - soundLast > 170) {
-        tone(180 + Math.random() * 70, 0.035, 0.007, 'triangle'); soundLast = performance.now();
+        if (event.weapon === 'scatter') { tone(150, .07, .02, 'triangle', 0, 70); tone(90, .05, .012, 'square', .02, 50); }
+        else if (event.weapon === 'pistol') tone(640, .045, .016, 'square', 0, 220);
+        else tone(180 + Math.random() * 70, 0.035, 0.007, 'triangle');
+        soundLast = performance.now();
       } else if (event.type === 'player-hit') { if (!blockedHits.has(event.playerId + ':' + event.time)) tone(92, 0.13, 0.04, 'sawtooth'); }
       else if (event.type === 'dash') tone(420, 0.075, 0.02);
       else if (event.type === 'explosion') tone(55, 0.22, 0.05, 'sawtooth');

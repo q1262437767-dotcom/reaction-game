@@ -1118,7 +1118,7 @@
   function inspectionPose(scene, time, reducedMotion) {
     const cargo = scene.phase === 'cargo';
     const age = cargo ? 0 : Number.isFinite(scene.releasedAt) && !reducedMotion ? Math.max(0, time - scene.releasedAt) : 10;
-    const travel = cargo ? 0 : Math.min(1, Math.max(0, (age - .22) / 1.23));
+    const travel = cargo ? 0 : Math.min(1, Math.max(0, (age - .35) / 2.4));
     const x = scene.worker.x + (scene.shelter.x - scene.worker.x) * travel;
     const y = scene.worker.y + (scene.shelter.y - scene.worker.y) * travel;
     return { cargo, age, x, y, gait: travel > 0 && travel < 1 ? Math.sin(travel * Math.PI * 14) : 0 };
@@ -1159,12 +1159,15 @@
   }
   function revisionCues(c, state, time, still) {
     const chapter = state.chapter, room = state.room?.index, id = chapter?.id;
-    if (id === 'chapter3_4' && room === 1 && chapter.link >= 2) {
-      const x = 660, y = 250;
+    if (id === 'chapter3_4' && room === 1 && chapter.link >= 1) {
+      const x = 480, y = 168;
+      const held = chapter.link >= 2;
+      const mine = chapter.hung === 1;
+      const steady = held || mine;
       rect(c, x - 8, y - 18, 16, 22, '#24383a');
-      rect(c, x - 5, y - 15, 10, 12, '#d7e7b8');
-      glow(c, x, y - 8, 28, '#d5e7a833');
-      label(c, '闸灯稳住', x, y + 16, '#d5e7b4', 12);
+      rect(c, x - 5, y - 15, 10, 12, steady ? (held ? '#d7e7b8' : '#e6c98a') : '#5c6a62');
+      if (steady) glow(c, x, y - 8, 28, held ? '#d5e7a833' : '#e6c98a33');
+      label(c, held ? '闸灯稳住' : mine ? '这一头合上了' : '这边还没合', x, y + 16, held ? '#d5e7b4' : mine ? '#e6d2a4' : '#c9b49a', 12);
     }
     const trial = values(state.interactables).find(item => item.kind === 'story-trial');
     if (trial && id === 'chapter5' && room === 0) {
@@ -1204,9 +1207,9 @@
       label(c, '扫描 · 货物', pose.x, pose.y - 49, '#f0b291', 13);
     } else {
       const recovered = pose.age >= 3;
-      const text = recovered ? '巡线工 · 已脱险' : pose.age < 1.15 ? '松钩 · 靴子落地' : '自己走下秤台';
+      const text = recovered ? '巡线工 · 已脱险' : pose.age < 1.35 ? '松钩 · 靴子落地' : '自己走下秤台';
       label(c, text, pose.x, pose.y - 47, '#bcdaaf', 12);
-      if (pose.age > .28 && pose.age < 1.25) {
+      if (pose.age > .28 && pose.age < 1.9) {
         ellipse(c, pose.x - 7, pose.y + 16, 8, 3, '#e6d3ae');
         ellipse(c, pose.x + 8, pose.y + 16, 8, 3, '#e6d3ae');
       }
@@ -1779,9 +1782,18 @@
     const body = deviceBody(item);
     shadow(c, x, y, 22, .3);
     if (live) {
+      const span = Math.max(0.4, num(item.flowFor, 1.6));
+      const progress = Math.max(0, Math.min(1, 1 - (num(item.zoneUntil) - num(state.time)) / span));
+      const reach = 22 + progress * 62;
       c.save();
       c.strokeStyle = '#79B6C8'; c.setLineDash([6, 5]); c.lineWidth = 2;
-      c.beginPath(); c.ellipse(x, y + 8, 78, 32, 0, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.ellipse(x, y + 8, reach, reach * 0.42, 0, 0, Math.PI * 2); c.stroke();
+      c.setLineDash([]);
+      for (const offset of [-0.7, -0.28, 0.18, 0.62]) {
+        const endX = x + Math.cos(offset) * reach, endY = y + 8 + Math.sin(offset) * reach * 0.42;
+        path(c, [[x, y + 4], [endX, endY]], '#9fd4d888', 2);
+        rect(c, endX - 4, endY - 1, 8, 2, '#d7f4f6');
+      }
       c.restore();
     }
     if (body === 'valve') valveWheel(c, x, y - 4, live);
@@ -3191,10 +3203,18 @@
       if (e.attack === 'ring') {
         const rr = boss ? 104 : 38;
         ellipse(c, x, y + 5, rr, rr * .65, '#e696631b'); c.strokeStyle = '#de947a'; c.lineWidth = 2; c.setLineDash([6,5]); c.beginPath(); c.ellipse(x, y + 5, rr, rr * .65, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+      } else if (kind === 'charger' && e.attack === 'turn') {
+        const face = num(e.facing);
+        c.strokeStyle = '#efb281'; c.lineWidth = 2;
+        c.beginPath(); c.arc(x, y, 30, face - 0.95, face + 0.95); c.stroke();
       } else {
         const angle = Math.atan2(num(e.aimY, y) - y, num(e.aimX, x + 100) - x), length = boss ? 550 : kind === 'shooter' ? 500 : kind === 'charger' ? 360 : 60;
         const tx = x + Math.cos(angle) * length, ty = y + Math.sin(angle) * length;
-        path(c, [[x,y],[tx,ty]], kind === 'charger' ? '#ef8d702b' : '#d0876a22', boss ? 18 : kind === 'charger' ? 29 : 9); c.setLineDash([7,5]); path(c, [[x,y],[tx,ty]], kind === 'charger' ? '#ffb692cc' : '#eea17b9c', 2); c.setLineDash([]);
+        const locked = kind === 'shooter' && e.attack === 'lock';
+        path(c, [[x,y],[tx,ty]], kind === 'charger' ? '#ef8d702b' : locked ? '#f0c2a244' : '#d0876a22', boss ? 18 : kind === 'charger' ? 29 : locked ? 12 : 9);
+        c.setLineDash(locked ? [] : [7,5]);
+        path(c, [[x,y],[tx,ty]], kind === 'charger' ? '#ffb692cc' : locked ? '#ffe0c4' : '#eea17b9c', locked ? 3 : 2);
+        c.setLineDash([]);
       }
     }
     if ((kind === 'charger' || kind==='brute') && (e.chargeTime > 0 || e.rhythm && e.rhythm.type==='rush' && e.rhythm.phase==='active')) { const a = e.rhythm ? num(e.rhythm.angle) : Math.atan2(num(e.chargeY), num(e.chargeX, 1)); path(c, [[x - Math.cos(a) * 46, y - Math.sin(a) * 46],[x,y]], '#e6ab7470', kind==='brute'?28:18); }
@@ -3853,20 +3873,23 @@
     return e.type === 'weakpoint-hit' && e.source === 'furnace-core';
   }
   function combatMotion(events, disabled, coreRoom = false, routeRoom = false) {
-    if (disabled) return { x:0, y:0, flash:0 };
-    let x = 0, y = 0, flash = 0;
+    if (disabled) return { x:0, y:0, flash:0, hurt:0 };
+    let x = 0, y = 0, flash = 0, hurtFlash = 0;
     for (const {event:e, age} of events) {
       const success = ['perfect-parry','mikiri','counterattack','fireball-reflected'].includes(e.type), beat = e.type === 'rhythm-beat', phase = e.type === 'boss-phase';
       const coreHit = coreRoom && furnaceCoreHit(e);
       const wallBreak = routeRoom && e.type === 'wall-breached';
-      if (!success && !beat && !phase && !coreHit && !wallBreak) continue;
-      const duration = wallBreak ? .20 : coreHit ? .20 : phase ? .24 : beat ? .16 : .13;
+      const hurt = e.type === 'player-hit';
+      const gunHit = e.type === 'enemy-hit' && (e.weapon === 'pistol' || e.weapon === 'scatter');
+      if (!success && !beat && !phase && !coreHit && !wallBreak && !hurt && !gunHit) continue;
+      const duration = hurt ? .12 : gunHit ? .08 : wallBreak ? .20 : coreHit ? .20 : phase ? .24 : beat ? .16 : .13;
       if (age > duration) continue;
-      const amplitude = (wallBreak ? 3 : coreHit ? 3.7 : phase ? 1.5 : beat ? 1.8 : 2.5) * (1 - age / duration), oscillation = (hash(e.id || e.type) % 17) + age * 175;
+      const amplitude = (hurt ? 2.4 : gunHit ? 1.15 : wallBreak ? 3 : coreHit ? 3.7 : phase ? 1.5 : beat ? 1.8 : 2.5) * (1 - age / duration), oscillation = (hash(e.id || e.type) % 17) + age * 175;
       x += Math.sin(oscillation) * amplitude; y += Math.cos(oscillation * 1.3) * amplitude * .7;
       if (success || beat || coreHit) flash = Math.max(flash, (coreHit ? .048 : success ? .07 : .035) * Math.max(0, 1 - age / .09));
+      if (hurt) hurtFlash = Math.max(hurtFlash, .16 * Math.max(0, 1 - age / duration));
     }
-    return { x:Math.max(-3, Math.min(3, x)), y:Math.max(-2, Math.min(2, y)), flash:Math.min(.07,flash) };
+    return { x:Math.max(-3, Math.min(3, x)), y:Math.max(-2, Math.min(2, y)), flash:Math.min(.07,flash), hurt:Math.min(.16, hurtFlash) };
   }
   function damageText(amount) { return '-' + String(Math.round(Math.abs(num(amount)) * 100) / 100); }
   function impactLabel(c,text,x,y,color,size) {
@@ -3957,6 +3980,10 @@
         path(c,[[x-22-motion*8,y-17],[x-6,y-9],[x-13-motion*7,y+7]],color,3);
         path(c,[[x+22+motion*8,y-17],[x+6,y-9],[x+13+motion*7,y+7]],color,3);
         impactLabel(c,'架势击破',x,y+30+motion*7,color,12);return;
+      }
+      if(ordinary&&(e.weapon==='pistol'||e.weapon==='scatter')){
+        glow(c,x,y-8,22,'#f4f0d888');
+        rect(c,x-3,y-11,6,6,'#fff6d4');
       }
       const count=environment?wood?7:8:weak?6:hurt?3:4;
       for(let i=0;i<count;i++){
@@ -5160,6 +5187,7 @@
     ambient(c, state, time);
     roomEchoLamps(c, state, time, still); c.restore();
     if (motion.flash > 0) alpha(c, motion.flash, () => rect(c, 0, 0, W, H, '#fff0c4'));
+    if (motion.hurt > 0) alpha(c, motion.hurt, () => { rect(c, 0, 0, W, 16, '#c45a48'); rect(c, 0, H - 16, W, 16, '#c45a48'); rect(c, 0, 0, 14, H, '#c45a48'); rect(c, W - 14, 0, 14, H, '#c45a48'); });
     resetHudTransform(c, options.view);
     paintCornerMap(c, state, options, timberMap); c.restore();
   }
@@ -5298,6 +5326,7 @@
     if (state.mode === 'random' && state.room && state.room.mood === 'flood') rect(c, 28, 430, W - 56, 120, '#1c6e8a33');
     c.restore();
     if (motion.flash > 0) alpha(c,motion.flash,()=>rect(c,0,0,W,H,'#fff0c4'));
+    if (motion.hurt > 0) alpha(c, motion.hurt, () => { rect(c, 0, 0, W, 16, '#c45a48'); rect(c, 0, H - 16, W, 16, '#c45a48'); rect(c, 0, 0, 14, H, '#c45a48'); rect(c, W - 14, 0, 14, H, '#c45a48'); });
     resetHudTransform(c, options.view);
     openingSignalCue(c, opening?.signal, options.view, still);
     if (storyDraw && storyTells.length) storyDraw.offscreenWarning(c, storyTells, local, options.view);

@@ -6,7 +6,7 @@
   'use strict';
 
   var KINDS = { mistwarden: 1, shadeling: 1, listener: 1, program: 1, pulseling: 1, echoguard: 1, surveyor: 1, grandfurnace: 1, wardenblade: 1 };
-  var WORDS = { gust: '吹灯', slash: '横斩', blink: '落点', ring: '扇火', vent: '炉口', lunge: '冲', beam: '扫描', slam: '砸地', hook: '钩索' };
+  var WORDS = { gust: '吹灯', slash: '横斩', blink: '落点', ring: '扇火', vent: '炉口', lunge: '冲', beam: '扫描', slam: '砸地', hook: '钩索', turn: '转头' };
   var FAN = [-0.42, -0.2, 0, 0.2, 0.42];
   var readable = 1;
 
@@ -43,7 +43,12 @@
     var coldEdge = dark ? (imminent ? '#a3cadd' : '#749caf') : null;
     var warmFill = dark ? '#a65c3816' : null, coldFill = dark ? '#5488a614' : null;
     c.save();
-    if (num(e.chargeTime) > 0 || attack === 'lunge') {
+    if (attack === 'turn') {
+      c.strokeStyle = dark ? '#9fd8e6' : '#b7f3ff'; c.lineWidth = 2;
+      c.beginPath(); c.arc(x, y, 34, face - 1.05, face + 1.05); c.stroke();
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(face) * 22, y + Math.sin(face) * 22); c.stroke();
+      word = '转头';
+    } else if (num(e.chargeTime) > 0 || attack === 'lunge') {
       var reach = e.kind === 'grandfurnace' ? 168 : 132;
       c.fillStyle = warmFill || '#ffb0782e';
       c.beginPath();
